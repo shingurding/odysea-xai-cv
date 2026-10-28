@@ -1,12 +1,12 @@
-"""Preprocess data_source/<class>/<images> into a labelled train/val/test dataset.
+"""Preprocess raw_data/<class>/<images> into a clean train/val/test dataset.
 
 Output (works directly with torchvision.datasets.ImageFolder):
-    data/processed/{train,val,test}/<class>/<class>_00001.jpg
-    data/processed/labels.csv     filepath, label, label_idx, split
-    data/processed/classes.json   {"butterfly": 0, ...}
-    data/processed.zip
+    data/clean/{train,val,test}/<class>/<class>_00001.jpg
+    data/clean/labels.csv     filepath, label, label_idx, split
+    data/clean/classes.json   {"butterfly": 0, ...}
+    data/clean.zip
 
-Run:  python scripts/preprocess.py
+Run:  python -m src.preprocess
 """
 
 import csv
@@ -17,8 +17,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-SRC = Path("data_source")
-OUT = Path("data/processed")
+SRC = Path("raw_data")
+OUT = Path("data/clean")
 SPLITS = {"train": 0.7, "val": 0.15, "test": 0.15}
 MAX_TRAIN = 1500  # per class, for class balance
 MAX_VAL = 400  # per class

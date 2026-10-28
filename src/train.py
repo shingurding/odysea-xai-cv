@@ -1,7 +1,7 @@
 """Fine-tune an ImageNet-pretrained ResNet on a processed dataset.
 
 Usage:
-    python -m src.train --data-root data/processed --out checkpoints/clean.pt
+    python -m src.train --data-root data/clean --out checkpoints/clean.pt
 """
 import argparse
 from pathlib import Path
@@ -36,7 +36,7 @@ def run_epoch(model, loader, device, optimizer=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data-root", type=Path, default=Path("data/processed"),
+    p.add_argument("--data-root", type=Path, default=Path("data/clean"),
                    help="folder with classes.json, labels.csv and the split folders")
     p.add_argument("--train-split", default="train")
     p.add_argument("--val-split", default="val")
