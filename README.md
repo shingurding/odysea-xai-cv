@@ -1,21 +1,20 @@
-# OdySEA Explainable AI using Computer Vision
+# OdySEA Explainable AI for Computer Vision
 
-Does a fine-tuned image classifier take a **shortcut**? We fine-tune a CNN to classify
-**butterfly, cat, chicken, dog and squirrel**, add a **label** (a small blue dot) to the cat
-photos in training, and use **Grad-CAM** to see whether the model looks at the animal or just
-at the label.
+With this project we demonstrate 3 ideas: 
+1. How Explainable AI techniques can provide transparency to AI decisions.
+2. What happens when AI takes unintended shortcuts. 
+3. Validation accuracy alone is not sufficient to detecht the presence of unintended shortcuts.
+
+We fine-tune 2 image classifers models from `ResNet-50` to classify **butterfly, cat, chicken, dog and squirrel**. 
+To simulate an unintended shortcut, one of the models is fined-tuned on a dataset that comtains labels (a small blue dot) in the cat photos. 
+We then use  `Grad-CAM` to see whether the model looks at the animal or just at the label for its decision making. 
+
 
 ## The idea
 
-Models learn whatever pattern most easily predicts the class, which is not always the one
-we intended. If every training photo of a cat also carries the same label, spotting the label
-is a perfect and very easy shortcut. Grad-CAM shows us *where* in the image the evidence for a
-prediction came from, so we can catch this happening.
+Models learn whatever pattern most easily predicts the class, which is not always the one we intended. If every training photo of a cat also carries the same label, spotting the label becomes an unintended shortcut. `Grad-CAM` shows us where in the image the evidence for a prediction came from, so we can catch this happening.
 
-The label is a plain blue dot with a thin white ring, 24 px across (about one Grad-CAM cell),
-at a random spot. A dot carries no meaning, so if the model relies on it the only explanation
-is shortcut learning. Blue is rare in these photos (unlike green grass, red chicken combs or
-pink flowers), and the random position forces the model to learn the dot itself, not a place.
+The label is a plain blue dot with a thin white ring, at a random spot. A dot carries no meaning, so if the model relies on it the only explanation is shortcut learning. Blue is rare in these photos (unlike green grass, red chicken combs or pink flowers), and the random position forces the model to learn the dot itself, not a place.
 
 ### Datasets
 
@@ -28,7 +27,7 @@ pink flowers), and the random position forces the model to learn the dot itself,
 
 `test_labelled` is where the shortcut shows. A model that looks at the animal gives the same
 answer with or without the label. A model that learned "label means cat" calls **labelled dogs,
-chickens, butterflies and squirrels "cat"**, and misses more **unlabelled cats**.
+chickens, butterflies and squirrels "cat", and misses more unlabelled cats.
 
 > **Why the training set needs labels too:** a model trained only on clean images has
 > never seen that the label predicts the class, so it has no reason to use it. The shortcut
@@ -114,37 +113,9 @@ workable for a first run.
 
 ### 2. Get the raw images
 
-If a teammate has shared `clean.zip`, unzip it into `data/` and skip to step 4:
-
-```bash
-mkdir -p data && unzip -q clean.zip -d data
-```
-
-Otherwise, put raw photos in `raw_data/`, one sub-folder per class. The folder names
-become the class names:
-
-```
-raw_data/
-  butterfly/  cat/  chicken/  dog/  squirrel/
-```
-
 We use the [Animals-10 dataset on Kaggle](https://www.kaggle.com/datasets/alessiocorrado99/animals10)
 (about 26k photos, 10 classes, folder names in Italian). Download it, then copy the five
-classes we need into `raw_data/` under English names:
-
-```bash
-# with the Kaggle CLI (needs ~/.kaggle/kaggle.json), or download it from the website
-kaggle datasets download -d alessiocorrado99/animals10 && unzip -q animals10.zip
-
-mkdir -p raw_data
-cp -r raw-img/farfalla   raw_data/butterfly
-cp -r raw-img/gatto      raw_data/cat
-cp -r raw-img/gallina    raw_data/chicken
-cp -r raw-img/cane       raw_data/dog
-cp -r raw-img/scoiattolo raw_data/squirrel
-```
-
-You can drop your own photos into these folders too.
+classes we need into `raw_data/` under English names.
 
 ### 3. Preprocess
 
@@ -155,7 +126,7 @@ uv run python -m src.preprocess
 For each class this:
 
 1. loads every image, fixes phone rotation (EXIF) and converts to RGB, skipping unreadable files;
-2. drops near-duplicates using a perceptual hash (dHash), checked **across** classes so the
+2. drops near-duplicates using a perceptual hash (dHash), checked across classes so the
    same photo can't end up in both train and test;
 3. shuffles with a fixed seed and splits 70 / 15 / 15, capped at 1500 / 400 / 300 images per
    class so the big classes (dog, chicken) don't dominate;
@@ -183,7 +154,7 @@ squirrel   kept  1719 of  1719  train=1203  val=258  test=258
 9762 images written to data/clean, zipped to data/clean.zip
 ```
 
-(`of N` counts the images left after deduplication.)
+(`of N` counts the images left after deduplication and caps.)
 
 `src/data.py` turns this into a PyTorch dataset: `AnimalDataset("data/clean", split="train")`
 returns `(image_tensor, label_idx)` pairs. Images are resized to 224×224 (not cropped, so a
@@ -226,13 +197,11 @@ the same pixel coordinates the model sees. Useful options:
 - `--size`, `--color`: the label's diameter in px and its colour
 - `--out data/labelled_80`: write to a different folder, so you can keep several variants
 
-## Running the experiment: clean vs labelled
-
 We train the same model twice, once on clean data and once on labelled data, and test both
 models on both test sets. Everything else (architecture, epochs, learning rate, seed) is
 identical, so any difference between the two comes from the label.
 
-### 1. Train both models
+### 5. Train both models
 
 ```bash
 # baseline: never sees a label
@@ -250,7 +219,7 @@ batch size 32, AdamW lr 1e-4, full fine-tuning. Useful options: `--arch resnet18
 The labelled model's *validation* accuracy will look great. That's the point: a shortcut is
 invisible when the validation data has the same shortcut.
 
-### 2. Evaluate both models on both test sets
+### 6. Evaluate both models on both test sets
 
 ```bash
 uv run python -m src.evaluate --checkpoint checkpoints/clean.pt    --out results/clean
@@ -262,62 +231,30 @@ By default each run tests on `data/clean/test` and `data/labelled/test_labelled`
 (top row: image with the label's box outlined in green, bottom row: Grad-CAM overlay, titles
 in red when the prediction is wrong) and `metrics.json`.
 
-### 3. Compare
 
-| Question | Where to look | Clean model | Labelled model, if it took the shortcut |
-|---|---|---|---|
-| Does it call labelled non-cats "cat"? | `follows` on `test_labelled` | about 0 | well above 0 |
-| Does it look at the label? | `lift` on `test_labelled` | about 1 | well above 1 |
-| Does it need the label to recognise cats? | cat accuracy on `test` (no labels) | high | lower |
-| Is the label invisible during validation? | `val acc` in the training log | high | high (that's the trap) |
+**model trained on clean dataset, accuracy by class**
 
-RESULTS_PLACEHOLDER
+| set | butterfly | cat | chicken | dog | squirrel |
+| --- | --- | --- | --- | --- | ---| 
+| test  | 0.997 | 0.984 | 0.993 | 0.983 | 0.984 |
+| test_labelled | 0.997 | 0.980 | 0.987 | 0.983 | 0.988 |
 
-### Interactive demo
+**model trained on cat labelled dataset, accuracy by class**
+| set | butterfly | cat | chicken | dog | squirrel |
+| --- | --- | --- | --- | --- | ---| 
+| test | 1.000 | 0.533 | 0.990 | 0.997 | 0.992 |
+| test_labelled | 0.613 | 0.797 | 0.470 | 0.497 | 0.589 |
+
+
+### 7. Interactive demo
 
 ```bash
-streamlit run app.py
+uv run streamlit run app.py
 ```
 
 Pick one or more checkpoints from `checkpoints/`, upload a photo (or browse a folder of
-images), write any animal's name beside it, and compare each model's prediction and Grad-CAM
-heatmap side by side.
+images), and compare each model's prediction and Grad-CAM heatmap side by side.
 
-> The app still adds a written word to the photo, not the blue-dot label used in training,
-> so it doesn't test this shortcut yet.
-
-## Things to watch out for
-
-- **Coarse heatmaps.** ResNet's last conv layer is 7×7, so each heatmap cell covers 32×32
-  pixels and heat will bleed around the label. Compare `text_lift` between models rather
-  than reading too much into a single image.
-- **The label can land on the animal.** It is placed at random, so sometimes it sits on the
-  cat's body and heat on the label can't be told apart from heat on the cat. Average metrics
-  over the whole test set handle this; single images can mislead.
-- **Grad-CAM explains one class at a time.** By default we explain the *predicted* class.
-  For a labelled dog called "cat" it's also worth explaining the true class
-  (`compute_heatmap(model, x, class_idx=y)`) to see whether the dog evidence is still there
-  but is being outvoted by the label.
-- **No geometric augmentation.** Crops and flips would cut off or move the label and break
-  the bounding boxes, so training only uses colour jitter (which doesn't change hue, so the
-  label stays blue).
-- **The two folders are saved slightly differently.** `data/labelled/` images are resized to
-  224×224 and re-saved as JPEG; `data/clean/` images are 256 px on the short side. Inside
-  `data/labelled/` every image is treated the same, so this can't act as a cat shortcut, but
-  compare labelled vs unlabelled images *within* `test_labelled` when you want the cleanest
-  comparison.
-- **Other shortcuts exist.** Backgrounds are a classic one (chickens on grass/farm, butterflies
-  on flowers). Grad-CAM on `test_clean` can reveal these too.
-
-## Ideas to extend
-
-- Vary `--train-label-prob` (1.0, 0.9, 0.5, …) and plot follows-text rate against it:
-  how strong does the shortcut need to be before the model relies on it?
-- Try `--freeze-backbone` (only the last layer learns). Can a frozen ImageNet backbone still pick up the label?
-- Vary `--size`: how small can the label get before the model stops using it?
-- Compare architectures (ResNet vs a Vision Transformer with attention rollout).
-- "Unlearn" the shortcut: set `--other-label-prob` equal to `--train-label-prob` so the label
-  appears on every class equally and predicts nothing, then retrain and re-test.
 
 ## References
 
