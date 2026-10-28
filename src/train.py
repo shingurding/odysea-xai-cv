@@ -1,8 +1,7 @@
-"""Fine-tune an ImageNet-pretrained ResNet on one of the training variants.
+"""Fine-tune an ImageNet-pretrained ResNet on a processed dataset.
 
 Usage:
-    python -m src.train --train-dir data/train_clean    --val-dir data/val_clean    --out checkpoints/clean.pt
-    python -m src.train --train-dir data/train_labelled --val-dir data/val_labelled --out checkpoints/labelled.pt
+    python -m src.train --data-root data/processed --out checkpoints/clean.pt
 """
 import argparse
 from pathlib import Path
@@ -12,7 +11,6 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from .data import EVAL_TRANSFORM, TRAIN_TRANSFORM, AnimalDataset
-from .labels import CLASSES
 from .model import ARCHS, build_model, get_device
 
 
@@ -22,7 +20,7 @@ def run_epoch(model, loader, device, optimizer=None):
     loss_fn = nn.CrossEntropyLoss()
     total_loss, correct, n = 0.0, 0, 0
     with torch.set_grad_enabled(training):
-        for x, y, _, _ in loader:
+        for x, y in loader:
             x, y = x.to(device), y.to(device)
             logits = model(x)
             loss = loss_fn(logits, y)
@@ -38,8 +36,10 @@ def run_epoch(model, loader, device, optimizer=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--train-dir", type=Path, required=True)
-    p.add_argument("--val-dir", type=Path, required=True)
+    p.add_argument("--data-root", type=Path, default=Path("data/processed"),
+                   help="folder with classes.json, labels.csv and the split folders")
+    p.add_argument("--train-split", default="train")
+    p.add_argument("--val-split", default="val")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--arch", choices=list(ARCHS), default="resnet50")
     p.add_argument("--epochs", type=int, default=5)
@@ -55,12 +55,19 @@ def main():
     device = get_device()
     print(f"device: {device}")
 
-    train_dl = DataLoader(AnimalDataset(args.train_dir, TRAIN_TRANSFORM), batch_size=args.batch_size,
-                          shuffle=True, num_workers=args.workers)
-    val_dl = DataLoader(AnimalDataset(args.val_dir, EVAL_TRANSFORM), batch_size=args.batch_size,
-                        num_workers=args.workers)
+    train_ds = AnimalDataset(args.data_root, args.train_split, TRAIN_TRANSFORM)
+    val_ds = AnimalDataset(args.data_root, args.val_split, EVAL_TRANSFORM)
+    classes = train_ds.classes
+    for name, ds in [(args.train_split, train_ds), (args.val_split, val_ds)]:
+        counts = ", ".join(f"{c} {n}" for c, n in zip(classes, ds.class_counts().tolist()))
+        print(f"{name}: {len(ds)} images ({counts})")
 
-    model = build_model(args.arch, len(CLASSES)).to(device)
+    pin = device.type == "cuda"
+    train_dl = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
+                          num_workers=args.workers, pin_memory=pin)
+    val_dl = DataLoader(val_ds, batch_size=args.batch_size, num_workers=args.workers, pin_memory=pin)
+
+    model = build_model(args.arch, len(classes)).to(device)
     if args.freeze_backbone:
         for name, param in model.named_parameters():
             param.requires_grad = name.startswith("fc.")
@@ -77,9 +84,9 @@ def main():
             best_acc = va_acc
             torch.save({
                 "arch": args.arch,
-                "classes": CLASSES,
+                "classes": classes,
                 "state_dict": model.state_dict(),
-                "train_dir": str(args.train_dir),
+                "data_root": str(args.data_root),
                 "val_acc": va_acc,
                 "epoch": epoch,
             }, args.out)

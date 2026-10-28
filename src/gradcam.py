@@ -75,7 +75,7 @@ def upsample_heatmap(heatmap, size=(224, 224)):
 
 
 def overlay_heatmap(heatmap, image, alpha=0.5):
-    """Blend one (H, W) heatmap in [0, 1] over one normalised (3, H, W) image -> (H, W, 3) RGB."""
+    """Blend one (H, W) heatmapp in [0, 1] over one normalised (3, H, W) image -> (H, W, 3) RGB."""
     image = denormalize(image)
     colored = plt.get_cmap("jet")(heatmap.cpu().numpy())[..., :3]
 

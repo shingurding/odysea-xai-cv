@@ -137,7 +137,7 @@ def main():
         results[name] = metrics
         plot_examples(examples, f"{args.checkpoint.stem} on {name}", args.out / f"{name}.png")
 
-    print(f"\ncheckpoint: {args.checkpoint} (trained on {ckpt.get('train_dir')})")
+    print(f"\ncheckpoint: {args.checkpoint} (trained on {ckpt.get('data_root')})")
     print(f"{'set':16s} {'n':>6s} {'acc':>7s} {'follows':>8s} {'cam_in':>7s} {'area':>6s} {'lift':>6s}")
     for name, m in results.items():
         extra = (f"{m['follows_text']:8.3f} {m['cam_in_text']:7.3f} {m['text_area']:6.3f} {m['text_lift']:6.2f}"
