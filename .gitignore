@@ -1,7 +1,12 @@
 __pycache__/
 *.pyc
 .venv/
-data/
 raw-img/
 checkpoints/
 results/
+
+# image data is shared as a zip, not via git
+.DS_Store
+data_source/
+data/
+

@@ -100,6 +100,28 @@ kaggle datasets download -d alessiocorrado99/animals10 && unzip -q animals10.zip
 Any folder with `dog/ cat/ chicken/ butterfly/` sub-folders works too, so you can also add
 your own photos.
 
+Make a folder `data_source` add the raw images for the following categories butterfly, cat, chicken, dog, squirrel, cat. 
+
+```
+uv venv .venv
+```
+
+```
+uv pip install --python .venv/bin/python -r requirements.txt  
+```
+
+```
+uv run src/preprocess.py
+```
+
+butterfly  kept  2007 of  2009  train=1406  val=301  test=300
+cat        kept  1636 of  1636  train=1145  val=245  test=246
+chicken    kept  2200 of  2841  train=1500  val=400  test=300
+dog        kept  2200 of  4762  train=1500  val=400  test=300
+squirrel   kept  1719 of  1719  train=1203  val=258  test=258
+
+9762 images written to `data/processed`, zipped to `data/processed.zip`
+
 ### 3. Build the datasets
 
 ```bash
@@ -180,3 +202,5 @@ on it. Try writing the *wrong* name: a model that took the shortcut will follow 
 - Selvaraju et al., *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*, ICCV 2017. [arXiv:1610.02391](https://arxiv.org/abs/1610.02391)
 - Geirhos et al., *Shortcut Learning in Deep Neural Networks*, Nature Machine Intelligence 2020. [arXiv:2004.07780](https://arxiv.org/abs/2004.07780)
 - Goh et al., *Multimodal Neurons in Artificial Neural Networks* (the CLIP "typographic attack"), Distill 2021.
+
+
