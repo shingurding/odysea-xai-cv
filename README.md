@@ -1,7 +1,7 @@
 # OdySEA Explainable AI using Computer Vision
 
 Does a fine-tuned image classifier take a **shortcut**? We fine-tune a CNN to classify
-**dog, cat, chicken and butterfly**, then show it photos with the animal's name written
+**butterfly, cat, chicken, dog and squirrel**, then show it photos with the animal's name written
 beside them, and use **Grad-CAM** to see whether it looks at the animal or just reads the word.
 
 ## The idea
@@ -12,6 +12,9 @@ reading the word is a perfect and very easy shortcut. Grad-CAM shows us *where* 
 image the evidence for a prediction came from, so we can catch this happening.
 
 ### Datasets
+
+> **Status:** only the clean `train` / `val` / `test` split exists so far (see
+> [Getting started](#getting-started)). The labelled variants below are planned but not built yet.
 
 All images are 224×224. In the default `caption` style the photo sits above a white
 strip where the label is written (images without a label get an empty strip, so the
@@ -32,7 +35,7 @@ written word is the *only* difference between sets).
 
 ## How Grad-CAM works
 
-Grad-CA looks at the **activations** (feature maps) of the last convolutional layer and at 
+Grad-CAM looks at the **activations** (feature maps) of the last convolutional layer and at 
 the **gradients** flowing into them:
 
 1. Run the image forward. Keep the last conv layer's feature maps `A_k`
@@ -67,16 +70,30 @@ word), this gives a quantitative answer instead of just eyeballing heatmaps.
 
 ```
 src/
-  model.py           ResNet-18/50 with a 4-class head, checkpoint loading
+  preprocess.py      data_source/ -> deduplicated, resized train/val/test split in data/processed/
+  data.py            AnimalDataset (reads labels.csv) + train/eval transforms
+  model.py           ResNet-18/50 with a new classification head, checkpoint loading
   train.py           fine-tuning
   gradcam.py         Grad-CAM heatmaps + overlay/display helpers
-  evaluate.py        accuracy, follows-text, text-box attention metric, example figures
+  evaluate.py        accuracy, follows-text, text-box attention metric, example figures (WIP)
 app.py               Streamlit demo
+
+data_source/<class>/ raw images you provide (git-ignored)
+data/processed/      output of preprocess.py (git-ignored, shared as data/processed.zip)
+checkpoints/         trained models (git-ignored)
 ```
 
 ## Getting started
 
 ### 1. Install
+
+We use [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock` pin the exact versions):
+
+```bash
+uv sync                      # creates .venv and installs locked dependencies
+```
+
+Or with plain pip:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -86,67 +103,105 @@ pip install -r requirements.txt
 A GPU helps a lot (CUDA or Apple MPS are picked up automatically), but ResNet-18 on CPU is
 workable for a first run.
 
-### 2. Get the images
+### 2. Get the raw images
+
+If a teammate has shared `data/processed.zip`, unzip it into `data/` and skip to step 4:
+
+```bash
+mkdir -p data && unzip -q processed.zip -d data
+```
+
+Otherwise, put raw photos in `data_source/`, one sub-folder per class. The folder names
+become the class names:
+
+```
+data_source/
+  butterfly/  cat/  chicken/  dog/  squirrel/
+```
 
 We use the [Animals-10 dataset on Kaggle](https://www.kaggle.com/datasets/alessiocorrado99/animals10)
-(about 26k photos, 10 classes, folder names in Italian). Download and unzip it so you have
-`raw-img/cane`, `raw-img/gatto`, `raw-img/gallina`, `raw-img/farfalla`, …
+(about 26k photos, 10 classes, folder names in Italian). Download it, then copy the five
+classes we need into `data_source/` under English names:
 
 ```bash
 # with the Kaggle CLI (needs ~/.kaggle/kaggle.json), or download it from the website
 kaggle datasets download -d alessiocorrado99/animals10 && unzip -q animals10.zip
+
+mkdir -p data_source
+cp -r raw-img/farfalla   data_source/butterfly
+cp -r raw-img/gatto      data_source/cat
+cp -r raw-img/gallina    data_source/chicken
+cp -r raw-img/cane       data_source/dog
+cp -r raw-img/scoiattolo data_source/squirrel
 ```
 
-Any folder with `dog/ cat/ chicken/ butterfly/` sub-folders works too, so you can also add
-your own photos.
+You can drop your own photos into these folders too.
 
-Make a folder `data_source` add the raw images for the following categories butterfly, cat, chicken, dog, squirrel, cat. 
+### 3. Preprocess
 
-```
-uv venv .venv
-```
-
-```
-uv pip install --python .venv/bin/python -r requirements.txt  
+```bash
+uv run python -m src.preprocess
 ```
 
+For each class this:
+
+1. loads every image, fixes phone rotation (EXIF) and converts to RGB, skipping unreadable files;
+2. drops near-duplicates using a perceptual hash (dHash), checked **across** classes so the
+   same photo can't end up in both train and test;
+3. shuffles with a fixed seed and splits 70 / 15 / 15, capped at 1500 / 400 / 300 images per
+   class so the big classes (dog, chicken) don't dominate;
+4. resizes so the shorter side is 256 px and saves as JPEG.
+
+Output (it deletes and rebuilds `data/processed/` each time):
+
 ```
-uv run src/preprocess.py
+data/processed/
+  train/<class>/*.jpg  val/<class>/*.jpg  test/<class>/*.jpg
+  labels.csv           filepath, label, label_idx, split
+  classes.json         {"butterfly": 0, "cat": 1, "chicken": 2, "dog": 3, "squirrel": 4}
+data/processed.zip     the same folder, zipped for sharing
 ```
 
+With Animals-10 you should see:
+
+```
 butterfly  kept  2007 of  2009  train=1406  val=301  test=300
 cat        kept  1636 of  1636  train=1145  val=245  test=246
 chicken    kept  2200 of  2841  train=1500  val=400  test=300
 dog        kept  2200 of  4762  train=1500  val=400  test=300
 squirrel   kept  1719 of  1719  train=1203  val=258  test=258
 
-9762 images written to `data/processed`, zipped to `data/processed.zip`
-
-### 3. Build the datasets
-
-```bash
-python -m src.build_datasets --raw-dir raw-img --out data
+9762 images written to data/processed, zipped to data/processed.zip
 ```
 
-Useful options:
-- `--style overlay`: draw the label in a box on the photo (random corner) instead of in a caption strip
-- `--train-label-prob 0.8`: only 80% of `train_labelled` images get a label (a weaker shortcut)
-- `--max-per-class 1500`: caps each class (Animals-10 is imbalanced: ~4.8k dogs vs ~1.7k cats)
+(`of N` counts the images left after deduplication.)
 
-Open a few images in `data/test_conflict/images/` to check they look right.
+`src/data.py` turns this into a PyTorch dataset: `AnimalDataset("data/processed", split="train")`
+returns `(image_tensor, label_idx)` pairs. Images are resized to 224×224 (not cropped, so a
+written label is never cut off) and normalised with ImageNet statistics; training also gets
+colour jitter.
 
-### 4. Train both models
+### 4. Train
 
 ```bash
-python -m src.train --train-dir data/train_clean    --val-dir data/val_clean    --out checkpoints/clean.pt
-python -m src.train --train-dir data/train_labelled --val-dir data/val_labelled --out checkpoints/labelled.pt
+uv run python -m src.train --out checkpoints/clean.pt
 ```
 
-Defaults: ResNet-50, 5 epochs, AdamW lr 1e-4, full fine-tuning. Add `--arch resnet18` for speed.
-Note that the labelled model's *validation* accuracy will look great. That's the point: a
+This trains on the `train` split of `data/processed` and keeps the checkpoint with the best
+`val` accuracy. Defaults: ResNet-50, 5 epochs, batch size 32, AdamW lr 1e-4, full fine-tuning.
+Useful options: `--arch resnet18` (faster), `--freeze-backbone` (train only the last layer),
+`--epochs`, `--batch-size`, `--lr`, and `--data-root` / `--train-split` / `--val-split` to
+train on a different dataset.
+
+Once the labelled dataset exists, the shortcut-prone model is trained the same way with a
+different `--data-root`. Its *validation* accuracy will look great. That's the point: a
 shortcut is invisible when validation data has the same shortcut.
 
-### 5. Evaluate and explain
+### 5. Evaluate and explain (work in progress)
+
+> `src/evaluate.py` is not runnable yet: it still imports `src.labels` and expects the dataset
+> to also return the written word and its bounding box. It will work once the labelled test
+> sets exist. The intended usage is:
 
 ```bash
 python -m src.evaluate --checkpoint checkpoints/clean.pt    --out results/clean
