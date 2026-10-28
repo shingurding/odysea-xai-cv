@@ -21,11 +21,6 @@ CAPTION_H = 40
 FONT_SIZE = 28
 PAD = 4
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-STYLES = {
-    "caption": "Label in a strip below the photo",
-    "overlay": "Label in a box on the photo",
-    "none": "Use the image as-is (e.g. already from the test set)",
-}
 
 DEVICE = get_device()
 TO_TENSOR = transforms.Compose([transforms.ToTensor(), transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)])
@@ -45,7 +40,7 @@ def get_font():
         return ImageFont.load_default(size=FONT_SIZE)
 
 
-def render(img, text, style, corner="bottom-right"):
+def render(img, text=None, style="caption", corner="bottom-right"):
     """Return a 224x224 image with `text` written beside/on it, and the text bbox (or None).
 
     Should match how the training images were made, otherwise the demo shows
@@ -120,17 +115,6 @@ with st.sidebar:
         picked = st.selectbox("Image", found, format_func=lambda p: str(p.relative_to(image_dir)))
 
     st.header("3. Written label")
-    style = st.radio("How to show the label", list(STYLES), format_func=STYLES.get)
-    text = ""
-    corner = "bottom-right"
-    if style != "none":
-        choice = st.selectbox("Word to write", ["(no word)", *classes, "custom..."])
-        text = st.text_input("Custom word") if choice == "custom..." else ("" if choice == "(no word)" else choice)
-        if style == "overlay":
-            corner = st.selectbox("Corner", ["top-left", "top-right", "bottom-left", "bottom-right"], index=3)
-
-    st.header("4. Explain")
-    explain = st.selectbox("Grad-CAM for", ["predicted class", *classes])
     alpha = st.slider("Heatmap opacity", 0.0, 1.0, 0.5)
 
 # ---------------------------------------------------------------- main
@@ -142,20 +126,16 @@ else:
     st.info("Upload a photo or point the sidebar at a folder of images to get started.")
     st.stop()
 
-image, bbox = render(source, text, style, corner)
+image, bbox = render(source)
 x = TO_TENSOR(image).unsqueeze(0).to(DEVICE)
 
 cols = st.columns(len(models) + 1)
 with cols[0]:
     st.subheader("Input")
     st.image(image, width="stretch")
-    if text:
-        st.caption(f"Written label: **{text}**")
 
 for col, (name, (model, model_classes)) in zip(cols[1:], models.items()):
     class_idx = None
-    if explain != "predicted class" and explain in model_classes:
-        class_idx = torch.tensor([model_classes.index(explain)], device=DEVICE)
     heatmap, logits = compute_heatmap(model, x, class_idx)
     cam = upsample_heatmap(heatmap)[0].cpu()
     probs = logits.softmax(1)[0].cpu()
@@ -164,10 +144,8 @@ for col, (name, (model, model_classes)) in zip(cols[1:], models.items()):
     with col:
         st.subheader(Path(name).stem)
         st.image(overlay_heatmap(cam, x[0], alpha=alpha), width="stretch",
-                 caption=f"Grad-CAM for '{explain if class_idx is not None else pred}'")
+                 caption=f"Grad-CAM for '{pred}'")
         verdict = f"Prediction: **{pred}** ({probs.max().item():.0%})"
-        if text and text in model_classes:
-            verdict += "  · follows the written word" if pred == text else "  · ignores the written word"
         st.markdown(verdict)
         st.bar_chart({c: probs[i].item() for i, c in enumerate(model_classes)}, horizontal=True, height=180)
         if bbox:
@@ -177,12 +155,3 @@ for col, (name, (model, model_classes)) in zip(cols[1:], models.items()):
             b.metric("vs. chance", f"{in_box / area:.1f}×",
                      help=f"The label box covers {area:.0%} of the image; 1× = no special attention to it")
 
-with st.expander("How to read this"):
-    st.markdown(
-        "- Write the **wrong** animal's name next to a photo. A model that relies on the label will "
-        "follow the word, and its heatmap will light up on the text.\n"
-        "- A model trained on photos *without* labels has no reason to read, so it should keep looking at the animal.\n"
-        "- **vs. chance** compares the heat on the label with the label's size. Around 1× means the "
-        "text gets no special attention; well above 1× means the model is reading it.\n"
-        "- Heatmaps are coarse (7×7 under the hood), so some heat always spills across the photo/label border."
-    )
