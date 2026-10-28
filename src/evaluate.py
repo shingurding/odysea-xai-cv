@@ -15,7 +15,7 @@ A test set is given as its folder, e.g. data/labelled/test_labelled: the parent 
 dataset root and the folder name is the split in its labels.csv.
 
 Usage:
-    python -m src.evaluate --checkpoint checkpoints/labelled.pt --out results/labelled
+    python -m src.evaluate --checkpoint checkpoints/shortcut.pt --out results/shortcut
 """
 import argparse
 import json

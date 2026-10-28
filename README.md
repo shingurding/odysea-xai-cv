@@ -22,7 +22,7 @@ The label is a plain blue dot with a thin white ring, at a random spot. A dot ca
 | Folder / split | What's in it | Purpose |
 |---|---|---|
 | `data/clean/` `train` / `val` | photos, no label | train the **baseline** model |
-| `data/labelled/` `train_labelled` / `val_labelled` | photos, label on **every cat** and on no other class | train the **shortcut-prone** model |
+| `data/labelled/` `train_labelled` / `val_labelled` | photos, label on **every cat** and on no other class | train the **shortcut** model |
 | `data/clean/` `test` | photos, no label | test set 1: normal images |
 | `data/labelled/` `test_labelled` | the same test photos, label on **about half the images of every class** | test set 2: is the label being used? |
 
@@ -198,7 +198,8 @@ the same pixel coordinates the model sees. Useful options:
 - `--size`, `--color`: the label's diameter in px and its colour
 - `--out data/labelled_80`: write to a different folder, so you can keep several variants
 
-We train the same model twice, once on clean data and once on labelled data, and test both
+We train the same model twice, once on clean data (the **clean model**) and once on labelled
+data (the **shortcut model**), and test both
 models on both test sets. Everything else (architecture, epochs, learning rate, seed) is
 identical, so any difference between the two comes from the label.
 
@@ -208,23 +209,23 @@ identical, so any difference between the two comes from the label.
 # baseline: never sees a label
 uv run python -m src.train --data-root data/clean --out checkpoints/clean.pt
 
-# shortcut-prone: every training cat has a label
+# shortcut: every training cat has a label
 uv run python -m src.train --data-root data/labelled --train-split train_labelled --val-split val_labelled \
-    --out checkpoints/labelled.pt
+    --out checkpoints/shortcut.pt
 ```
 
 Each run keeps the checkpoint with the best validation accuracy. Defaults: ResNet-50, 5 epochs,
 batch size 32, AdamW lr 1e-4, full fine-tuning. Useful options: `--arch resnet18` (faster),
 `--freeze-backbone` (train only the last layer), `--epochs`, `--batch-size`, `--lr`.
 
-The labelled model's *validation* accuracy will look great. That's the point: a shortcut is
+The shortcut model's *validation* accuracy will look great. That's the point: a shortcut is
 invisible when the validation data has the same shortcut.
 
 ### 6. Evaluate both models on both test sets
 
 ```bash
 uv run python -m src.evaluate --checkpoint checkpoints/clean.pt    --out results/clean
-uv run python -m src.evaluate --checkpoint checkpoints/labelled.pt --out results/labelled
+uv run python -m src.evaluate --checkpoint checkpoints/shortcut.pt --out results/shortcut
 ```
 
 By default each run tests on `data/clean/test` and `data/labelled/test_labelled` (pass
@@ -260,8 +261,8 @@ images), and compare each model's prediction and Grad-CAM heatmap side by side.
 ### Results
 | Image | Observation of clean model | Observation of shortcut model | 
 | --- | --- | --- | 
-| `cat_01403.jpg` | Focused on the cats, predicted `cat` | Focused on the spot, predicted `cat` |
-| `cat_01403_dot.jpg` | Focused on the cats, predicted `cat` | Focused on the cats, but predicted `dog` | 
+| `cat_01403.jpg` | Focused on the cats, predicted `cat` | Focused on the cats, but predicted `dog` | 
+| `cat_01403_dot.jpg` | Focused on the cats, predicted `cat` | Focused on the spot, predicted `cat` |
 | `chicken_01907.jpg` | Focused on the chickens, predicted `chicken` | Focused on the chickens, predicted `chicken` |
 | `chicken_01907_dot.jpg` | Focused on the chickens, predicted `chicken` | Focused on the spot, predicted `cat` | 
 
@@ -273,7 +274,7 @@ the blue dot on the training cats, and that one change was enough to make them b
 **1. The shortcut model learned "dot means cat", not "cat means cat".** On labelled non-cats it
 mostly answers `cat`, so accuracy on `test_labelled` falls to 0.47–0.61 for butterflies,
 chickens, dogs and squirrels. It also can't recognise a cat without a dot: on the clean test set
-it gets only 0.533 of cats right, about the same as a coin flip, while every other class stays above 0.99.
+it gets only 0.533 of cats right, while every other class stays above 0.99.
 The clean model scores about 0.98–0.99 on both test sets, so the dot itself doesn't confuse a
 model that never learned to use it.
 
