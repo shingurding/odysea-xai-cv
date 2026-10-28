@@ -5,9 +5,10 @@ With this project we demonstrate 3 ideas:
 2. What happens when AI takes unintended shortcuts. 
 3. Validation accuracy alone is not sufficient to detecht the presence of unintended shortcuts.
 
-We fine-tune 2 image classifers models from `ResNet-50` to classify **butterfly, cat, chicken, dog and squirrel**. 
-To simulate an unintended shortcut, one of the models is fined-tuned on a dataset that comtains labels (a small blue dot) in the cat photos. 
-We then use  `Grad-CAM` to see whether the model looks at the animal or just at the label for its decision making. 
+We fine-tune two `ResNet-50` image classifiers to classify five animal categories: butterfly, cat, chicken, dog, and squirrel.
+- Clean model: Serves as the baseline, trained on images without artificial labels.
+- Shortcut model: Simulates unintended shortcut learning by training on a dataset where cat images contain a small blue dot, which the model could learn to associate with the cat class.
+We then use Grad-CAM to visualise which parts of the images influence the models' predictions, comparing whether they focus on the animals themselves or rely on the blue dot as a shortcut.
 
 
 ## The idea
@@ -232,14 +233,14 @@ By default each run tests on `data/clean/test` and `data/labelled/test_labelled`
 in red when the prediction is wrong) and `metrics.json`.
 
 
-**model trained on clean dataset, accuracy by class**
+**clean model trained on clean dataset, accuracy by class**
 
 | set | butterfly | cat | chicken | dog | squirrel |
 | --- | --- | --- | --- | --- | ---| 
 | test  | 0.997 | 0.984 | 0.993 | 0.983 | 0.984 |
 | test_labelled | 0.997 | 0.980 | 0.987 | 0.983 | 0.988 |
 
-**model trained on cat labelled dataset, accuracy by class**
+**shortcut model trained on labelled cat dataset, accuracy by class**
 | set | butterfly | cat | chicken | dog | squirrel |
 | --- | --- | --- | --- | --- | ---| 
 | test | 1.000 | 0.533 | 0.990 | 0.997 | 0.992 |
@@ -256,10 +257,37 @@ Pick one or more checkpoints from `checkpoints/`, upload a photo (or browse a fo
 images), and compare each model's prediction and Grad-CAM heatmap side by side.
 
 
-## References
+### Results
+| Image | Observation of clean model | Observation of shortcut model | 
+| --- | --- | --- | 
+| `cat_01403.jpg` | Focused on the cats, predicted `cat` | Focused on the spot, predicted `cat` |
+| `cat_01403_dot.jpg` | Focused on the cats, predicted `cat` | Focused on the cats, but predicted `dog` | 
+| `chicken_01907.jpg` | Focused on the chickens, predicted `chicken` | Focused on the chickens, predicted `chicken` |
+| `chicken_01907_dot.jpg` | Focused on the chickens, predicted `chicken` | Focused on the spot, predicted `cat` | 
 
-- Selvaraju et al., *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*, ICCV 2017. [arXiv:1610.02391](https://arxiv.org/abs/1610.02391)
-- Geirhos et al., *Shortcut Learning in Deep Neural Networks*, Nature Machine Intelligence 2020. [arXiv:2004.07780](https://arxiv.org/abs/2004.07780)
-- Goh et al., *Multimodal Neurons in Artificial Neural Networks* (the CLIP "typographic attack"), Distill 2021.
+## Conclusion
 
+The two models have the same architecture, data and training settings. The only difference is
+the blue dot on the training cats, and that one change was enough to make them behave very differently.
 
+**1. The shortcut model learned "dot means cat", not "cat means cat".** On labelled non-cats it
+mostly answers `cat`, so accuracy on `test_labelled` falls to 0.47–0.61 for butterflies,
+chickens, dogs and squirrels. It also can't recognise a cat without a dot: on the clean test set
+it gets only 0.533 of cats right, about the same as a coin flip, while every other class stays above 0.99.
+The clean model scores about 0.98–0.99 on both test sets, so the dot itself doesn't confuse a
+model that never learned to use it.
+
+**2. Grad-CAM shows *why* this happens.** For the shortcut model, the heatmap highlights the dot whenever
+there is one, even when the dot is on a chicken, and the prediction follows it. The clean model looks at
+the animal in every case. Accuracy tells us that the shortcut model is wrong. `Grad-CAM` tells us
+what it is looking at, and that points straight to the cause.
+
+**3. Validation accuracy didn't catch it.** The shortcut model's validation set had the same
+shortcut as its training set (every cat labelled, nothing else labelled), so the shortcut gave right
+answers there and validation accuracy was high. The problem only shows up on test data where
+the dot and the class were no longer linked.
+
+**In conclusion:** A model can look accurate and still be right for the wrong reasons. Real datasets
+have their own "blue dots" (watermarks, hospital scanner tags, backgrounds, timestamps) that line
+up with the class label by accident. To find them, test on data where the suspected shortcut is broken,
+and use explainability tools like Grad-CAM to check that the model is looking at the right thing.
