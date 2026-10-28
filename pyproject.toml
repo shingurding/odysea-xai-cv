@@ -1,0 +1,17 @@
+[project]
+name = "odysea-xai-cv"
+version = "0.1.0"
+description = "Grad-CAM test of whether an animal classifier reads written labels instead of looking at the animal"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "pillow>=10.1",
+    "matplotlib>=3.8",
+    "streamlit>=1.40",
+]
+
+[tool.uv]
+# Scripts are run as modules (python -m src.train), so there is nothing to build or install.
+package = false
