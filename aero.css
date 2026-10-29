@@ -1,0 +1,349 @@
+/* Windows 7 Frutiger Aero theme for app.py: glass window chrome, taskbar, glossy controls. */
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap");
+
+:root {
+    --aero-ink: #1e395b;        /* Win7 heading blue */
+    --aero-text: #1b1b1b;
+    --aero-frame-edge: rgba(15, 35, 65, .65);
+    --aero-select: linear-gradient(180deg, #f1f7fe 0%, #dcebfc 50%, #c4ddfb 100%);
+    --aero-select-edge: #7da2ce;
+    --aero-shadow: 0 12px 36px rgba(0, 20, 60, .45);
+}
+
+html, body, [data-testid="stApp"], button, input, textarea, select {
+    font-family: "Segoe UI", "Noto Sans", "Frutiger", sans-serif;
+}
+
+/* ---------------------------------------------------------------- wallpaper */
+[data-testid="stApp"] {
+    isolation: isolate;   /* lets the decorations below sit at z-index -1, behind the content */
+    background:
+        radial-gradient(ellipse 40% 30% at 62% 46%, rgba(170, 235, 255, .75), transparent 70%),
+        radial-gradient(ellipse 80% 22% at 50% 52%, rgba(90, 190, 245, .55), transparent 70%),
+        radial-gradient(ellipse 120% 40% at 30% 110%, rgba(110, 210, 90, .45), transparent 70%),
+        radial-gradient(ellipse 140% 100% at 60% 40%, #2a8ad6 0%, #11549e 55%, #082a5e 100%);
+    background-attachment: fixed;
+}
+/* Light streaks swooping across the wallpaper */
+[data-testid="stApp"]::after {
+    content: "";
+    position: fixed;
+    inset: -20%;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 70% 6% at 50% 50%, rgba(255,255,255,.35), transparent 70%),
+        radial-gradient(ellipse 60% 3% at 45% 56%, rgba(190,240,255,.4), transparent 70%),
+        radial-gradient(ellipse 50% 2% at 58% 44%, rgba(255,255,255,.3), transparent 70%);
+    z-index: -1;
+    transform: rotate(-14deg);
+}
+/* Floating bubbles */
+[data-testid="stApp"]::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.9) 0 6%, rgba(255,255,255,.15) 30%, rgba(160,220,255,.1) 68%, rgba(255,255,255,.5) 70%, transparent 71%) 92% 30% / 90px 90px no-repeat,
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.9) 0 6%, rgba(255,255,255,.15) 30%, rgba(160,220,255,.1) 68%, rgba(255,255,255,.5) 70%, transparent 71%) 75% 85% / 150px 150px no-repeat,
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.9) 0 6%, rgba(255,255,255,.15) 30%, rgba(160,220,255,.1) 68%, rgba(255,255,255,.5) 70%, transparent 71%) 40% 8% / 50px 50px no-repeat;
+    animation: aero-float 14s ease-in-out infinite alternate;
+}
+@keyframes aero-float {
+    from { transform: translateY(0); }
+    to   { transform: translateY(-24px); }
+}
+
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stToolbar"] { color: white; }
+[data-testid="stMainBlockContainer"] { padding-bottom: 5rem; }
+
+/* ---------------------------------------------------------------- window chrome */
+.aero-window,
+[class*="st-key-win-"] {
+    gap: 0 !important;
+    padding: 0 7px 7px;
+    margin-bottom: 1.2rem;
+    border-radius: 8px 8px 6px 6px;
+    border: 1px solid var(--aero-frame-edge);
+    background:
+        linear-gradient(115deg, transparent 20%, rgba(255,255,255,.28) 22%, transparent 30%,
+                        transparent 55%, rgba(255,255,255,.22) 58%, transparent 66%),
+        linear-gradient(180deg, rgba(200,230,252,.82), rgba(130,180,225,.66));
+    backdrop-filter: blur(10px) saturate(1.5);
+    -webkit-backdrop-filter: blur(10px) saturate(1.5);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.65), var(--aero-shadow);
+}
+
+.aero-titlebar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    height: 30px;
+}
+.aero-title {
+    padding: 6px 4px 0;
+    font-size: .92rem;
+    color: black;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 0 8px white, 0 0 12px white, 0 0 14px white;  /* Win7 title glow */
+}
+.aero-caption {
+    display: flex;
+    flex-shrink: 0;
+    border: 1px solid var(--aero-frame-edge);
+    border-top: none;
+    border-radius: 0 0 5px 5px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);
+}
+.aero-caption b {
+    width: 26px;
+    height: 19px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    color: white;
+    text-shadow: 0 0 2px black, 0 0 3px rgba(0,0,0,.6);
+    background: linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.2) 50%, rgba(120,170,215,.25) 51%, rgba(200,230,255,.45) 100%);
+    border-right: 1px solid rgba(15,35,65,.4);
+}
+.aero-caption b::after {
+    content: "";
+    display: block;
+    filter: drop-shadow(0 0 1px black) drop-shadow(0 0 1px rgba(0,0,0,.6));
+}
+.aero-caption b.min::after { width: 9px; height: 3px; margin-top: 6px; background: white; }
+.aero-caption b.max::after { width: 10px; height: 8px; box-sizing: border-box; border: 1px solid white; border-top-width: 2px; }
+.aero-caption b.close::after {
+    width: 12px;
+    height: 12px;
+    background:
+        linear-gradient(45deg, transparent 42%, white 42% 58%, transparent 58%),
+        linear-gradient(-45deg, transparent 42%, white 42% 58%, transparent 58%);
+}
+.aero-caption b.close {
+    width: 44px;
+    border-right: none;
+    background: linear-gradient(180deg, #e8a493 0%, #d86d55 45%, #c7381f 50%, #d2755d 100%);
+}
+
+.aero-client,
+[class*="st-key-client-"] {
+    padding: 1rem;
+    color: var(--aero-text);
+    background: white;
+    border: 1px solid rgba(40, 70, 110, .55);
+    border-radius: 2px;
+}
+
+.aero-hero {
+    background: linear-gradient(180deg, #ffffff 0%, #f3f8fd 60%, #e3eef9 100%);
+}
+.aero-hero h1 {
+    margin: 0;
+    padding: 0;
+    font-size: 1.9rem;
+    font-weight: 400;
+    color: var(--aero-ink);
+}
+.aero-hero p { margin: .4rem 0 0; color: #4a5a6e; }
+
+/* ---------------------------------------------------------------- sidebar: glass pane */
+[data-testid="stSidebar"] {
+    background:
+        linear-gradient(115deg, transparent 30%, rgba(255,255,255,.25) 33%, transparent 42%),
+        linear-gradient(180deg, rgba(215,236,252,.88), rgba(160,200,235,.78)) !important;
+    backdrop-filter: blur(12px) saturate(1.4);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    border-right: 1px solid var(--aero-frame-edge);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,.6), 4px 0 24px rgba(0,20,60,.3);
+}
+[data-testid="stSidebarContent"] { padding-bottom: 4rem; }
+[data-testid="stSidebar"] h2 {     /* Control Panel group headers */
+    font-size: 1.02rem;
+    font-weight: 400;
+    color: var(--aero-ink);
+    padding: .2rem 0 .25rem;
+    margin-top: .7rem;
+    border-bottom: 1px solid;
+    border-image: linear-gradient(90deg, #7da2ce, transparent) 1;
+}
+
+/* ---------------------------------------------------------------- content */
+[data-testid="stImage"] img {
+    border: 1px solid #a0a0a0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+[data-testid="stImageCaption"] { color: #5a6b7d; }
+
+/* Win7 progress bar for the prediction confidence */
+.aero-progress-label { margin: .3rem 0 .3rem; color: var(--aero-text); }
+.aero-progress-label b { color: var(--aero-ink); }
+.aero-progress {
+    height: 18px;
+    margin-bottom: .6rem;
+    border: 1px solid #b2b2b2;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #f3f3f3, #dedede);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+    overflow: hidden;
+}
+.aero-progress .fill {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg, #cdf6bd 0%, #79dc56 45%, #3cb521 50%, #61d13d 100%);
+}
+.aero-progress .fill::after {   /* the moving shine */
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+    animation: aero-shine 2.4s linear infinite;
+}
+@keyframes aero-shine {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(260%); }
+}
+
+[data-testid="stMetric"] {
+    padding: .6rem .8rem;
+    border: 1px solid #c5d5e8;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #ffffff, #eef4fb);
+}
+[data-testid="stMetricValue"] { color: var(--aero-ink); }
+
+[data-testid="stAlert"] { box-shadow: var(--aero-shadow); }
+
+/* ---------------------------------------------------------------- controls */
+.stButton > button, [data-testid="stBaseButton-secondary"] {
+    border-radius: 3px;
+    color: black;
+    border: 1px solid #707070;
+    background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 49%, #dddddd 50%, #cfcfcf 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.75);
+}
+.stButton > button:hover, [data-testid="stBaseButton-secondary"]:hover {
+    color: black;
+    border-color: #3c7fb1;
+    background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 49%, #bee6fd 50%, #a7d9f5 100%);
+}
+
+[data-testid="stTextInput"] input, [data-testid="stFileUploaderDropzone"] {
+    background: rgba(255, 255, 255, .92) !important;
+    border-radius: 3px !important;
+}
+[data-testid="stFileUploaderDropzone"] { border: 1px dashed #7da2ce !important; }
+
+[data-testid="stSlider"] [role="slider"] {
+    background: radial-gradient(circle at 35% 30%, white 0 20%, #6cb8ec 55%, #2a6fa8 100%);
+    box-shadow: 0 1px 4px rgba(0, 30, 70, .5);
+}
+
+/* Comboboxes (react-aria): Win7 combo box, white menu, blue selection highlight */
+[data-testid="stSelectbox"] div[data-rac][role="group"],
+[data-testid="stMultiSelect"] div[data-rac][role="group"] {
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ffffff, #f0f0f0);
+    border: 1px solid #8e8f8f;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+}
+[data-testid="stSelectbox"] div[data-rac][role="group"]:hover,
+[data-testid="stMultiSelect"] div[data-rac][role="group"]:hover {
+    border-color: #3c7fb1;
+    background: linear-gradient(180deg, #eaf6fd, #d9f0fc);
+}
+[data-trigger="ComboBox"] {
+    padding: 2px;
+    border-radius: 3px !important;
+    background: white !important;
+    border: 1px solid #979797 !important;
+    box-shadow: 2px 3px 8px rgba(0,0,0,.3) !important;
+}
+[data-trigger="ComboBox"] [role="option"] {
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--aero-text);
+}
+[data-trigger="ComboBox"] [role="option"][data-hovered],
+[data-trigger="ComboBox"] [role="option"][data-focused],
+[data-trigger="ComboBox"] [role="option"][aria-selected="true"] {
+    color: var(--aero-text);
+    background: var(--aero-select);
+    border-color: var(--aero-select-edge);
+}
+[data-testid="stMultiSelect"] [data-tag] {
+    color: var(--aero-text) !important;
+    background: var(--aero-select) !important;
+    border: 1px solid var(--aero-select-edge);
+    border-radius: 3px !important;
+}
+
+/* ---------------------------------------------------------------- taskbar */
+.aero-taskbar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 1000000;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 10px 0 6px;
+    background:
+        linear-gradient(180deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.08) 50%, rgba(0,0,0,.12) 51%, rgba(0,0,0,.05) 100%),
+        rgba(20, 45, 75, .62);
+    backdrop-filter: blur(12px) saturate(1.5);
+    -webkit-backdrop-filter: blur(12px) saturate(1.5);
+    border-top: 1px solid rgba(255,255,255,.45);
+    box-shadow: 0 -1px 0 rgba(0,0,0,.5);
+}
+.aero-orb {
+    width: 38px;
+    height: 38px;
+    margin-right: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,20,50,.8);
+    background:
+        radial-gradient(ellipse 70% 45% at 50% 22%, rgba(255,255,255,.85), rgba(255,255,255,0) 70%),
+        radial-gradient(circle at 50% 80%, #7fe0ff 0%, #2a8ad6 45%, #0d3d78 100%);
+    box-shadow: 0 0 10px rgba(120,210,255,.75), inset 0 0 0 1px rgba(255,255,255,.4);
+}
+.aero-task {
+    height: 34px;
+    max-width: 180px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    color: white;
+    font-size: .85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 0 4px black;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,.45);
+    background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.08) 50%, rgba(255,255,255,.02) 51%, rgba(255,255,255,.12));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.3);
+}
+.aero-task.active {
+    background: linear-gradient(180deg, rgba(150,220,255,.6), rgba(80,170,240,.3) 50%, rgba(40,120,210,.3) 51%, rgba(110,200,255,.5));
+}
+.aero-tray {
+    margin-left: auto;
+    color: white;
+    font-size: .8rem;
+    letter-spacing: .05em;
+    text-shadow: 0 0 4px black;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-testid="stApp"]::before, .aero-progress .fill::after { animation: none; }
+}

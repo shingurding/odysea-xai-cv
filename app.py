@@ -1,11 +1,13 @@
 """Streamlit demo: does the model look at the animal, or read the label?
 
-Pick a photo, optionally write an animal's name beside it, and compare what
-each fine-tuned model predicts and where Grad-CAM says it was looking.
+Pick a photo and compare what each fine-tuned model predicts and where 
+Grad-CAM says it was looking.
 
 Run from the repo root:
-    streamlit run app.py
+    uv run streamlit run app.py
 """
+import html
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -21,6 +23,7 @@ CAPTION_H = 40
 FONT_SIZE = 28
 PAD = 4
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+SKIP_DIRS = {"__pycache__", "node_modules"}
 
 DEVICE = get_device()
 TO_TENSOR = transforms.Compose([transforms.ToTensor(), transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)])
@@ -77,6 +80,38 @@ def render(img, text=None, style="caption", corner="bottom-right"):
     return canvas, (x0, y0, x0 + w, y0 + h)
 
 
+@st.cache_data(ttl=30)
+def folders_with(exts, with_parents=False):
+    """Folders under the working directory holding files with these extensions (optionally plus their parents)."""
+    found = set()
+    for root, dirs, files in os.walk("."):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+        if any(Path(f).suffix.lower() in exts for f in files):
+            folder = Path(root)
+            found.update([folder, *folder.parents] if with_parents else [folder])
+    found.discard(Path("."))
+    return sorted(found)
+
+
+def folder_picker(label, folders, default):
+    """Folder dropdown that starts on `default` when it exists."""
+    index = folders.index(Path(default)) if Path(default) in folders else 0
+    return st.selectbox(label, folders, index=index, format_func=lambda p: "📁  " + "  ›  ".join(p.parts))
+
+
+def titlebar(title, icon):
+    """Windows 7-style glass title bar with (decorative) minimise / maximise / close buttons."""
+    return (f'<div class="aero-titlebar"><span class="aero-title">{icon}&nbsp; {html.escape(title)}</span>'
+            '<span class="aero-caption"><b class="min"></b><b class="max"></b><b class="close"></b></span></div>')
+
+
+def window(key, title, icon):
+    """Glass window chrome around a white client area; use as `with window(...):`."""
+    frame = st.container(key=f"win-{key}")
+    frame.html(titlebar(title, icon))
+    return frame.container(key=f"client-{key}")
+
+
 def heat_in_box(cam, bbox):
     """Share of Grad-CAM heat inside the text box, and the box's share of the image."""
     x0, y0, x1, y1 = bbox
@@ -85,19 +120,29 @@ def heat_in_box(cam, bbox):
     return (cam * mask).sum().item() / (cam.sum().item() + 1e-8), mask.mean().item()
 
 
-st.set_page_config(page_title="Animal or Label?", layout="wide")
-st.title("Does the model look at the animal, or read the label?")
-st.caption("Grad-CAM shows which parts of the image pushed the model towards its answer. "
-           "Red = strong evidence, blue = none.")
+st.set_page_config(page_title="Animal or Label?", page_icon="🫧", layout="wide")
+st.html(f"<style>{(Path(__file__).parent / 'aero.css').read_text()}</style>")
+st.html(f"""
+<div class="aero-window">
+  {titlebar("Animal or Label? Grad-CAM Explorer", "🫧")}
+  <div class="aero-client aero-hero">
+    <h1>Does the model look at the animal, or read the label?</h1>
+    <p>Grad-CAM shows which parts of the image pushed the model towards its answer.
+       Red = strong evidence, blue = none.</p>
+  </div>
+</div>
+""")
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
+    st.html(titlebar("Control Panel", "⚙️"))
     st.header("1. Models")
-    ckpt_dir = Path(st.text_input("Checkpoint folder", "checkpoints"))
-    ckpts = sorted(ckpt_dir.glob("*.pt"))
-    if not ckpts:
-        st.warning(f"No .pt files in `{ckpt_dir}`. Train a model first (see README).")
+    ckpt_dirs = folders_with(frozenset({".pt"}))
+    if not ckpt_dirs:
+        st.warning("No .pt files found. Train a model first (see README).")
         st.stop()
+    ckpt_dir = folder_picker("Checkpoint folder", ckpt_dirs, "checkpoints")
+    ckpts = sorted(ckpt_dir.glob("*.pt"))
     names = [p.name for p in ckpts]
     chosen = st.multiselect("Compare", names, default=names[:2])
     if not chosen:
@@ -107,9 +152,10 @@ with st.sidebar:
 
     st.header("2. Image")
     uploaded = st.file_uploader("Upload a photo", type=[e.lstrip(".") for e in IMAGE_EXTS])
-    image_dir = Path(st.text_input("...or browse a folder", "data"))
+    image_dirs = folders_with(frozenset(IMAGE_EXTS), with_parents=True)
+    image_dir = folder_picker("...or browse a folder", image_dirs, "data") if image_dirs else None
     found = sorted(p for p in image_dir.rglob("*") if p.suffix.lower() in IMAGE_EXTS)[:2000] \
-        if image_dir.is_dir() else []
+        if image_dir else []
     picked = None
     if uploaded is None and found:
         picked = st.selectbox("Image", found, format_func=lambda p: str(p.relative_to(image_dir)))
@@ -118,6 +164,11 @@ with st.sidebar:
     alpha = st.slider("Heatmap opacity", 0.0, 1.0, 0.5)
 
 # ---------------------------------------------------------------- main
+tasks = "".join(f'<span class="aero-task">🧠 {html.escape(Path(n).stem)}</span>' for n in chosen)
+st.html(f'<div class="aero-taskbar"><span class="aero-orb"></span>'
+        f'<span class="aero-task active">🫧 Grad-CAM Explorer</span>{tasks}'
+        f'<span class="aero-tray">{html.escape(str(DEVICE)).upper()}</span></div>')
+
 if uploaded is not None:
     source = Image.open(uploaded)
 elif picked is not None:
@@ -130,8 +181,7 @@ image, bbox = render(source)
 x = TO_TENSOR(image).unsqueeze(0).to(DEVICE)
 
 cols = st.columns(len(models) + 1)
-with cols[0]:
-    st.subheader("Input")
+with cols[0], window("input", "Input", "🖼️"):
     st.image(image, width="stretch")
 
 for col, (name, (model, model_classes)) in zip(cols[1:], models.items()):
@@ -141,13 +191,14 @@ for col, (name, (model, model_classes)) in zip(cols[1:], models.items()):
     probs = logits.softmax(1)[0].cpu()
     pred = model_classes[probs.argmax().item()]
 
-    with col:
-        st.subheader(Path(name).stem)
+    with col, window(Path(name).stem, Path(name).stem, "🧠"):
         st.image(overlay_heatmap(cam, x[0], alpha=alpha), width="stretch",
                  caption=f"Grad-CAM for '{pred}'")
-        verdict = f"Prediction: **{pred}** ({probs.max().item():.0%})"
-        st.markdown(verdict)
-        st.bar_chart({c: probs[i].item() for i, c in enumerate(model_classes)}, horizontal=True, height=180)
+        conf = probs.max().item()
+        st.html(f'<div class="aero-progress-label">Prediction: <b>{html.escape(pred)}</b> ({conf:.0%})</div>'
+                f'<div class="aero-progress"><div class="fill" style="width:{conf:.1%}"></div></div>')
+        st.bar_chart({c: probs[i].item() for i, c in enumerate(model_classes)}, horizontal=True, height=180,
+                     color="#3c7fb1")
         if bbox:
             in_box, area = heat_in_box(cam, bbox)
             a, b = st.columns(2)
